@@ -46,7 +46,7 @@ What you get:
 | `/srv/apps/<app>/data/` | Bind mounts that must survive (uploads, crawler state). Backed up nightly |
 | `/srv/apps/<app>/.deployed` | The commit that runs now |
 | `/srv/grafana/dashboards/<app>/` | The app dashboards, copied from `deploy/dashboards/` on each deploy |
-| `/srv/backups/<date>/` | Nightly `pg_dump` and `data/` archives, 7 days |
+| `/srv/backups/<date>/` | Nightly `pg_dump` and `data/` snapshots, 7 days. Files that did not change are hard links to the day before, so they take no new space. Restore: `rsync -a --delete /srv/backups/<date>/<app>-data/ /srv/apps/<app>/data/` |
 | `/var/log/traefik/access.log` | JSON access log, rotated daily |
 
 ## Networks

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+shopt -s nullglob
 
 dest="/srv/backups/$(date -u +%F)"
 keep_days=7
@@ -26,12 +27,21 @@ done < <(docker ps --filter label=infra.backup.postgres --format '{{.ID}} {{.Lab
 for data in /srv/apps/*/data; do
   [[ -d "$data" ]] || continue
   app="$(basename "$(dirname "$data")")"
-  out="$dest/$app-data.tar.zst"
-  if tar --zstd -cf "$out.tmp" -C "$data" .; then
+  out="$dest/$app-data"
+  snapshots=(/srv/backups/*/"$app-data")
+  prev=""
+  for snapshot in "${snapshots[@]}"; do
+    [[ -d "$snapshot" && "$snapshot" != "$out" ]] && prev="$snapshot"
+  done
+  link=()
+  [[ -n "$prev" ]] && link=(--link-dest="$prev")
+  rm -rf "$out.tmp"
+  if rsync -a --delete "${link[@]}" "$data/" "$out.tmp/"; then
+    rm -rf "$out"
     mv "$out.tmp" "$out"
-    log "data $app: $(du -h "$out" | cut -f1)"
+    log "data $app: $(du -sh "$out" | cut -f1), new $(du -sh ${prev:+"$prev"} "$out" | tail -1 | cut -f1)"
   else
-    rm -f "$out.tmp"
+    rm -rf "$out.tmp"
     log "data $app: FAILED"
     failed=1
   fi
